@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>קימאמה · מחזור שלישי — סידור עבודה ונוכחות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Heebo',-apple-system,'Segoe UI',sans-serif;background:#EAF1F6;color:#12303F;-webkit-font-smoothing:antialiased}
+.app{max-width:1200px;margin:0 auto;min-height:100vh;background:#EAF1F6}
+.hdr{background:linear-gradient(120deg,#0B2E4F,#12588F 60%,#1C86B8);color:#fff;padding:20px 24px 22px}
+.hdr .brand{font-size:14px;font-weight:600;opacity:.9}
+.hdr h1{font-size:23px;font-weight:800;margin-top:4px}
+.hdr .sub{font-size:14px;opacity:.9;margin-top:2px}
+.status{display:inline-flex;align-items:center;gap:7px;margin-top:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);border-radius:20px;padding:5px 14px;font-size:13px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:#9AA5B1}
+.dot.on{background:#43D17A;box-shadow:0 0 0 3px rgba(67,209,122,.3)}
+.dot.off{background:#F0A33C}
+.accent{height:5px;background:linear-gradient(90deg,#17A2A8,#5AC8D8,#EFA31D)}
+.tabs{position:sticky;top:0;z-index:30;background:#fff;box-shadow:0 2px 8px rgba(11,46,79,.08);display:flex;overflow-x:auto}
+.tab{flex:1 1 0;text-align:center;padding:14px 12px;font-size:15px;font-weight:700;color:#5B7386;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tab.active{color:#0B2E4F;border-bottom-color:#1C86B8}
+.wrap{padding:16px}
+.sect-t{font-size:18px;font-weight:800;margin:2px 0 10px;color:#0B2E4F}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.btn{border:1px solid #1C86B8;background:#EAF3FA;color:#12588F;font-family:inherit;font-weight:700;font-size:13.5px;padding:8px 14px;border-radius:20px;cursor:pointer}
+.btn.solid{background:#12588F;color:#fff;border-color:#12588F}
+.hint{font-size:12.5px;color:#7A8A96}
+.gscroll{overflow:auto;max-height:76vh;border:1px solid #DCE6EE;border-radius:12px;background:#fff}
+table.grid{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
+.grid th,.grid td{border-bottom:1px solid #EDF1F4;border-left:1px solid #EDF1F4;padding:0;text-align:center;font-size:13px;height:40px}
+.grid thead th{position:sticky;top:0;z-index:5;background:#0B2E4F;color:#fff;font-weight:700;padding:6px 8px;min-width:64px}
+.grid thead th .wd{display:block;font-size:10.5px;opacity:.8;font-weight:600}
+.grid thead th.sat{background:#123f63}
+.rowhead{position:sticky;right:0;z-index:4;background:#F4F8FB;text-align:right;font-weight:700;min-width:168px;max-width:210px;padding:6px 12px;border-left:2px solid #DCE6EE}
+.grid thead th.corner{right:0;z-index:9;background:#0B2E4F;text-align:right}
+.arehead td{background:#EAF1F6;text-align:right;font-weight:800;color:#0B2E4F;padding:7px 12px;font-size:14px;position:sticky;right:0;z-index:3}
+.cell{cursor:pointer;height:40px;display:flex;align-items:center;justify-content:center;font-size:13px}
+.cell:hover{background:#F0F6FA}
+td.sat{background:#F5F9FC}
+.chip{display:inline-block;border-radius:11px;padding:2px 9px;font-size:12.5px;font-weight:700;color:#fff}
+.att-yes{color:#1E9E5B;font-size:19px;font-weight:800}
+.att-no{color:#E24C3B;font-size:17px;font-weight:800}
+.att-note{color:#8A6314;font-size:11.5px;font-weight:600;line-height:1.2;white-space:normal;padding:2px 4px}
+.namecell{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
+.ph{display:block;font-size:11px;color:#12588F;font-weight:500;text-decoration:none;margin-top:1px}
+.namecell .nm{overflow:hidden;text-overflow:ellipsis}
+.mini{border:none;background:#EEF3F7;color:#33505F;font-size:12px;cursor:pointer;border-radius:6px;padding:2px 6px}
+.legend{margin-top:10px;font-size:12.5px;color:#5B7386}
+.legend span{margin-left:14px}
+.foot{text-align:center;color:#8496A2;font-size:12px;margin-top:16px;padding-bottom:8px}
+.warn{background:#FFF3E0;border:1px solid #F2C879;color:#8A5A12;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:12px;line-height:1.5}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(11,46,79,.45);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
+.modal.open{display:flex}
+.mbox{background:#fff;border-radius:16px;width:100%;max-width:420px;box-shadow:0 12px 40px rgba(0,0,0,.3);overflow:hidden}
+.mtt{background:#0B2E4F;color:#fff;font-weight:800;font-size:16px;padding:13px 18px}
+.mbody{padding:16px 18px;max-height:64vh;overflow:auto}
+.mbody label{display:block;font-size:13px;font-weight:700;color:#33505F;margin:0 0 12px}
+.mbody input,.mbody select,.mbody textarea{width:100%;margin-top:4px;padding:9px 11px;border:1px solid #CBD8E2;border-radius:10px;font-family:inherit;font-size:14px;background:#fff;color:#12303B}
+.mbody textarea{min-height:150px;resize:vertical;line-height:1.6}
+.pickrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.pk{border:1px solid #CBD8E2;background:#fff;color:#22303B;font-family:inherit;font-weight:700;font-size:14px;padding:9px 16px;border-radius:20px;cursor:pointer;flex:1 1 auto;min-width:90px}
+.pk.yes{border-color:#1E9E5B;color:#1E9E5B}
+.pk.no{border-color:#E24C3B;color:#E24C3B}
+.pk.clr{border-color:#CBD8E2;color:#7A8A96}
+.mfoot{display:flex;gap:10px;padding:12px 18px;border-top:1px solid #EEF2F5;flex-wrap:wrap}
+.msave{background:#12588F;color:#fff;border:none;font-family:inherit;font-weight:800;font-size:14px;padding:9px 20px;border-radius:20px;cursor:pointer}
+.mcancel{background:#fff;color:#5B7386;border:1px solid #CBD8E2;font-family:inherit;font-weight:700;font-size:14px;padding:9px 16px;border-radius:20px;cursor:pointer}
+.mdel{margin-right:auto;background:#FBEAE7;color:#C0392B;border:1px solid #E5B4AE;font-family:inherit;font-weight:800;font-size:14px;padding:9px 14px;border-radius:20px;cursor:pointer}
+.summary{margin-top:14px;background:#fff;border-radius:12px;box-shadow:0 3px 10px rgba(11,46,79,.07);padding:12px 16px}
+.sum-t{font-size:14px;font-weight:800;color:#0B2E4F;margin-bottom:9px}
+.sumrow{display:flex;flex-wrap:wrap;gap:8px}
+.sumchip{display:flex;align-items:center;gap:7px;background:#F4F8FB;border:1px solid #E1E8EE;border-radius:20px;padding:6px 12px;font-size:13.5px}
+.dotc{width:11px;height:11px;border-radius:50%}
+.sumchip .cnt{background:#0B2E4F;color:#fff;border-radius:10px;padding:1px 9px;font-weight:800;font-size:12.5px}
+.blk{background:#fff;border:1px solid #DCE6EE;border-radius:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:12px}
+.blk .grid{width:100%}
+.ascroll{overflow:auto;max-height:78vh;border:1px solid #DCE6EE;border-radius:12px;background:#fff}
+.att .rowhead{min-width:150px;max-width:172px;width:160px;white-space:normal}
+td.phc{position:sticky;right:160px;z-index:4;background:#F4F8FB;border-left:1px solid #EDF1F4;min-width:112px;font-size:12.5px;font-weight:600}
+td.phc a{color:#12588F;text-decoration:none}
+.grid thead th.phch{position:sticky;top:0;right:160px;z-index:9;background:#0B2E4F;color:#fff;min-width:112px}
+.doc{background:#fff;border:1px solid #DCE6EE;border-radius:12px;margin-bottom:14px;overflow:hidden}
+.doc-h{background:#0B2E4F;color:#fff;font-weight:800;font-size:15px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center}
+.doc-h .btn{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.45);color:#fff;padding:5px 13px}
+.doc-b{padding:12px 18px}
+ol.rules,ul.rules{margin:0;padding-inline-start:22px}
+.rules li{margin:7px 0;font-size:14.5px;line-height:1.55}
+.empty{color:#8496A2;font-size:13.5px}
+.mbody textarea{min-height:170px}
+.taskt{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 3px 10px rgba(11,46,79,.07)}
+.taskt th{background:#0B2E4F;color:#fff;font-weight:800;font-size:14.5px;padding:10px 14px;border:1px solid #123f63}
+.taskt th.mrole{background:#123f63}
+.taskt td{border:1px solid #E1E8EE;padding:10px 16px;vertical-align:top}
+td.mrole{width:120px;text-align:center;font-weight:800;color:#0B2E4F;background:#F4F8FB;font-size:15px}
+.tdgs{text-align:right}
+.taskt .rules{padding-inline-start:20px;margin:0}
+.taskt .rules li{margin:6px 0}
+.mini2{display:block;margin:9px auto 0;border:1px solid #CBD8E2;background:#fff;color:#12588F;font-family:inherit;font-weight:700;font-size:12px;padding:4px 11px;border-radius:14px;cursor:pointer}
+.tscroll2{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="hdr">
+  <h1>מחזור עבודה שלישי קימאמה</h1>
+  <div class="sub">29 ביולי – 12 באוגוסט 2026</div>
+  <div class="status"><span class="dot" id="sdot"></span><span id="stext">מתחבר…</span></div>
+ </div>
+ <div class="accent"></div>
+ <div class="tabs" id="tabs"></div>
+ <div class="wrap" id="content"></div>
+</div>
+<div class="modal" id="modal"><div class="mbox"><div class="mtt"></div><div class="mbody"></div><div class="mfoot"></div></div></div>
+
+<script>
+const firebaseConfig={
+  apiKey:"AIzaSyAvfUU_xN_PDG8hn5Yg4DGavbjf1kGfOZk",
+  authDomain:"mivoot-yom-mion.firebaseapp.com",
+  projectId:"mivoot-yom-mion",
+  storageBucket:"mivoot-yom-mion.firebasestorage.app",
+  messagingSenderId:"248249708831",
+  appId:"1:248249708831:web:d3a64af20939271923002a"
+};
+
+// ---------- defaults (seed, first load only) ----------
+const DATES=[['29/7','רביעי'],['30/7','חמישי'],['31/7','שישי'],['1/8','שבת'],['2/8','ראשון'],['3/8','שני'],['4/8','שלישי'],['5/8','רביעי'],['6/8','חמישי'],['7/8','שישי'],['8/8','שבת'],['9/8','ראשון'],['10/8','שני'],['11/8','שלישי'],['12/8','רביעי']].map(x=>({d:x[0],wd:x[1]}));
+const STAFF=['ענבר','נוה','שיה','לירן','ספיר','עמי','אילנה','ולנטינה'];
+function mk(pairs){const o={};pairs.forEach(p=>o[p[0]]=p[1]);return o;}
+const DEFAULTS={
+ ver:11,
+ dates:DATES,
+ staffList:STAFF,
+ shifts:[
+   {label:'בוקר · 08:00–16:00',cells:mk([['29/7','שיה'],['30/7','ולנטינה'],['31/7','לירן'],['1/8','נוה'],['2/8','אילנה'],['3/8','ענבר'],['4/8','אילנה'],['5/8','לירן'],['6/8','ספיר'],['7/8','עמי'],['8/8','ספיר'],['9/8','ולנטינה'],['10/8','אילנה'],['11/8','ולנטינה'],['12/8','נוה']])},
+   {label:'ערב · 16:00–23:00',cells:mk([['29/7','ענבר'],['30/7','שיה'],['31/7','עמי'],['1/8','שיה'],['2/8','לירן'],['3/8','ספיר'],['4/8','נוה'],['5/8','ענבר'],['6/8','עמי'],['7/8','נוה'],['8/8','לירן'],['9/8','ענבר'],['10/8','ספיר'],['11/8','עמי'],['12/8','שיה']])},
+ ],
+ campers:[
+  {name:"שוהם ג'",area:"מטבח",phone:"",att:{}},
+  {name:"אביה פ'",area:"מטבח",phone:"",att:{}},
+  {name:"שני ס'",area:"מטבח",phone:"",att:{}},
+  {name:"אורי כ'",area:"מטבח",phone:"",att:{}},
+  {name:"איתמר ש'",area:"מטבח",phone:"",att:{}},
+  {name:"יהונתן ח'",area:"מטבח",phone:"",att:{}},
+  {name:"אלה א'",area:"מטבח",phone:"",att:{}},
+  {name:"מישל ב'",area:"מטבח",phone:"",att:{}},
+  {name:"משה נ'",area:"מטבח",phone:"",att:{}},
+  {name:"רעות ל'",area:"מטבח",phone:"",att:{}},
+  {name:"דניאל ת'",area:"מטבח",phone:"",att:{}},
+  {name:"אולי ח'",area:"ימאות",phone:"",att:{}},
+  {name:"יעקב ל'",area:"ימאות",phone:"",att:{}},
+  {name:"ירין ר'",area:"ימאות",phone:"",att:{}},
+  {name:"גאיה א'",area:"ימאות",phone:"",att:{}},
+  {name:"אריאל ק'",area:"ימאות",phone:"",att:{}},
+  {name:"מעיין ט'",area:"ימאות",phone:"",att:{}},
+  {name:"עילאי ט'",area:"ימאות",phone:"",att:{}},
+ ],
+ tasks:{morning:"וידוא השכמה והגעת עובדים לעבודה בזמן.\nוידוא ניקיון חדרים.\nהימצאות בארוחת בוקר קימאמה ווידוא ניקיון וסדר.\nמעבר ב-4 פנימיות שונות בתיאום מול יוסי וצילום נזקים.",noon:"הימצאות בארוחת צהריים קימאמה ווידוא ניקיון וסדר.\nהשגחה על החניכים ונוכחות.",evening:"מוודא שעובדי חד\"א ערב נכנסים לעבוד בשעה 18:30.\nהימצאות בארוחת ערב קימאמה ווידוא ניקיון וסדר בחדר אוכל.\nמושך פריסת לילה לחניכים / ציוד ניקיון ונייר טואלט.\nביצוע כיבוי אורות – 22:15 בחדרים + וידוא ניקיון וסדר בחדרים + בדיקת נוכחות.\nמדריך לילה עד 01:00. נוכחות מחוץ לחדר העובדים.",general:"מדריך תורן יהיה נוכח פיזית באזור חדר העובדים ומיקומי העבודה.\nמדריך תורן יהיה אחראי על משמעת, סדר וניקיון של העובדים והחדרים שבהם הם שוהים.\nמדריך תורן יהיה זמין פיזית עבור העובדים וזמין טלפונית עבור הורי העובדים.\nמכיוון שסידור העבודה מרווח מאוד, בכל בעיה של איש צוות מול סידור העבודה יש לפתור את העניין פנימית מול שאר אנשי הצוות תוך אישור רכז תורן.\nכל יציאה וכניסה של חניכים מהכפר היא באישור המדריך התורן ובתיאום מול רכז תורן ולא יאוחר מ-19:00. כל יציאה מהכפר לאחר קבלת אישור הורים.\nלינת החניכים העובדים היא בכיתות ימאות 2, 3, 4.\nביום הקליטה מדריך תורן שקולט אותם מושך עם החניכים מיטות מתקפלות מהמחסן של יוסי לכיתות ימאות לפי מספר החניכים.\nמילוי נוכחות יתבצע בכניסת כל מדריך לעבודה בקובץ דוקס משותף. כל יציאה וכניסה של חניך מהכפר נא לעדכן בקובץ הנוכחות."},
+ rules:"כל הנהלים המחייבים חניך במבואות ים חלים על החניך העובד.\nאין לצאת מהכפר ללא אישור של הצוות העובד.\nאין להסתובב ברחבי הפנימיה לאחר כיבוי אורות (יוגדר על ידי הצוות).\nאין שימוש בסמים ואלכוהול בזמן שבוע העבודה (גם לא ביציאות בערב מחוץ לפנימייה).\nאין להיכנס למגורי צוות או חניכים של קימאמה.\nאין לנהוג ברכבים בכפר כולל ברכבים תפעולים (בימבה).\nאין לארח בחדרים חניכים שאינם חלק מצוות העובדים.\nיש להישמע לצוות האחראי באותו השבוע."
+};
+
+const SCOLOR={'ענבר':'#1668A6','נוה':'#D81B60','שיה':'#00ACC1','לירן':'#43A047','ספיר':'#8E24AA','עמי':'#E08A3C','אילנה':'#E24C3B','ולנטינה':'#6D4C41'};
+function scolor(n){return SCOLOR[n]||'#33607A';}
+const MORNING_ONLY=['אילנה','ולנטינה'];
+function clone(o){return JSON.parse(JSON.stringify(o));}
+
+let STATE=clone(DEFAULTS), CUR=0, ONLINE=false, ref=null;
+
+// ---------- firebase ----------
+try{ firebase.initializeApp(firebaseConfig); ref=firebase.firestore().collection('kimama_m3').doc('main'); }catch(e){ ref=null; }
+function setStatus(ok,msg){ const d=document.getElementById('sdot'),t=document.getElementById('stext');
+ if(ok){ d.className='dot on'; t.textContent='מחובר · מסתנכרן בזמן אמת'; }
+ else { d.className='dot off'; t.textContent=msg||'לא מחובר — שינויים לא נשמרים'; } }
+function normalize(){ ['dates','staffList','shifts','campers','tasks','rules'].forEach(k=>{ if(STATE[k]===undefined) STATE[k]=clone(DEFAULTS[k]); }); if(!STATE.dates||!STATE.dates.length) STATE.dates=clone(DEFAULTS.dates); }
+function connect(){
+ if(!ref){ setStatus(false,'מצב מקומי (ללא סנכרון)'); return; }
+ ref.onSnapshot(snap=>{ ONLINE=true; setStatus(true);
+    const data=snap.exists?snap.data():null;
+    if(data && data.ver===DEFAULTS.ver){ STATE=data; normalize(); } else { STATE=clone(DEFAULTS); ref.set(STATE).catch(()=>{}); }
+    render();
+ }, err=>{ ONLINE=false; setStatus(false,'לא מחובר ('+(err&&err.code||'')+')'); render(); });
+}
+function save(){ render(); if(ONLINE&&ref){ ref.set(STATE).catch(e=>setStatus(false,'שגיאת שמירה')); } }
+
+// ---------- modal ----------
+const M=document.getElementById('modal');
+function modal(title,bodyHtml,footHtml){ M.querySelector('.mtt').textContent=title; M.querySelector('.mbody').innerHTML=bodyHtml; M.querySelector('.mfoot').innerHTML=footHtml||''; M.classList.add('open'); }
+function closeM(){ M.classList.remove('open'); }
+M.addEventListener('click',e=>{ if(e.target===M) closeM(); });
+
+// ---------- schedule view ----------
+function dateBlocks(){ const D=STATE.dates||[]; const size=Math.ceil(D.length/2); return [D.slice(0,size), D.slice(size)]; }
+function dhead(dsub,label){ let h='<thead><tr><th class="corner rowhead">'+label+'</th>'; for(const dt of dsub){ const sat=dt.wd==='שבת'?' sat':''; h+=`<th class="${sat}">${dt.d}<span class="wd">${dt.wd}</span></th>`; } return h+'</tr></thead>'; }
+function schedBlock(dsub){
+ let h='<div class="blk"><table class="grid">'+dhead(dsub,'משמרת')+'<tbody>';
+ STATE.shifts.forEach((sh,si)=>{ h+=`<tr><td class="rowhead">${sh.label}</td>`;
+   for(const dt of dsub){ const v=(sh.cells||{})[dt.d]||''; const sat=dt.wd==='שבת'?' sat':''; const inner=v?`<span class="chip" style="background:${scolor(v)}">${v}</span>`:'';
+     h+=`<td class="${sat}"><div class="cell" onclick="pickStaff(${si},'${dt.d}')">${inner}</div></td>`; }
+   h+='</tr>'; });
+ return h+'</tbody></table></div>';
+}
+function viewSchedule(){
+ let h='<div class="sect-t">סידור עבודה — צוות</div>';
+ h+='<div class="bar"><button class="btn" onclick="manageStaff()">נהל שמות צוות</button><span class="hint">לחצו על תא לבחירת עובד. אילנה ר וּולנטינה — בקרים בלבד.</span></div>';
+ const bl=dateBlocks();
+ h+=schedBlock(bl[0])+schedBlock(bl[1]);
+ h+=summaryHTML();
+ return h;
+}
+function shiftCounts(){ const c={}; (STATE.staffList||[]).forEach(n=>c[n]=0); STATE.shifts.forEach(sh=>Object.values(sh.cells||{}).forEach(n=>{ if(n) c[n]=(c[n]||0)+1; })); return c; }
+function summaryHTML(){ const c=shiftCounts(); const names=Object.keys(c).sort((a,b)=>c[b]-c[a]);
+ return '<div class="summary"><div class="sum-t">סיכום משמרות לכל איש צוות</div><div class="sumrow">'+names.map(n=>`<div class="sumchip"><span class="dotc" style="background:${scolor(n)}"></span><b>${n}</b><span class="cnt">${c[n]}</span></div>`).join('')+'</div></div>'; }
+function pickStaff(si,d){
+ const cur=(STATE.shifts[si].cells||{})[d]||'';
+ const eve=(STATE.shifts[si].label||'').indexOf('ערב')>=0;
+ const opts=(STATE.staffList||[]).filter(n=>!(eve && MORNING_ONLY.includes(n)));
+ let b='<div class="pickrow">'+opts.map(n=>`<button class="pk" style="border-color:${scolor(n)};color:${scolor(n)}" onclick="setStaff(${si},'${d}','${n}')">${n}</button>`).join('')+'</div>';
+ if(eve) b+='<div class="hint" style="margin:2px 0 10px">אילנה ר וּולנטינה — בקרים בלבד (לא מוצגות לערב).</div>';
+ b+='<label>שם אחר / חופשי<input id="oth" value="'+((STATE.staffList||[]).includes(cur)?'':cur.replace(/"/g,'&quot;'))+'" placeholder="הקלד שם"></label>';
+ const f='<button class="msave" onclick="setStaffOther('+si+",'"+d+"')\">שמור</button><button class=\"mcancel\" onclick=\"closeM()\">ביטול</button><button class=\"mdel\" onclick=\"setStaff("+si+",'"+d+"','')\">נקה</button>";
+ modal((eve?'ערב · ':'בוקר · ')+d, b, f);
+}
+function setStaff(si,d,val){ STATE.shifts[si].cells=STATE.shifts[si].cells||{}; if(val) STATE.shifts[si].cells[d]=val; else delete STATE.shifts[si].cells[d]; closeM(); save(); }
+function setStaffOther(si,d){ const v=document.getElementById('oth').value.trim(); setStaff(si,d,v); }
+function manageStaff(){
+ let b='<label>שמות הצוות (שם בכל שורה)<textarea id="stf">'+STATE.staffList.join('\n')+'</textarea></label>';
+ const f='<button class="msave" onclick="saveStaff()">שמור</button><button class="mcancel" onclick="closeM()">ביטול</button>';
+ modal('ניהול שמות צוות', b, f);
+}
+function saveStaff(){ const list=document.getElementById('stf').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean); if(list.length) STATE.staffList=list; closeM(); save(); }
+
+// ---------- attendance view ----------
+function areasOf(){ const a=[]; STATE.campers.forEach(c=>{ if(!a.includes(c.area||'כללי')) a.push(c.area||'כללי'); }); return a; }
+
+function viewAttend(){
+ const D=STATE.dates||[];
+ let h='<div class="sect-t">נוכחות חניכים</div>';
+ h+='<div class="bar"><button class="btn solid" onclick="addCamper()">+ הוסף חניך</button><button class="btn" onclick="importRoster()">ייבוא רשימת חניכים</button><span class="hint">לחצו על תא לסימון נוכחות. אפשר לגלול הצדה.</span></div>';
+ h+='<div class="ascroll"><table class="grid att"><thead><tr><th class="corner rowhead">חניך</th><th class="phch">טלפון</th>';
+ for(const dt of D){ const sat=dt.wd==='שבת'?' sat':''; h+=`<th class="${sat}">${dt.d}<span class="wd">${dt.wd}</span></th>`; }
+ h+='</tr></thead><tbody>';
+ for(const ar of areasOf()){
+   h+=`<tr class="arehead"><td class="rowhead">${ar}</td><td class="phc"></td><td colspan="${D.length}" style="background:#EAF1F6"></td></tr>`;
+   STATE.campers.forEach((c,ci)=>{ if((c.area||'כללי')!==ar) return;
+     h+=`<tr><td class="rowhead"><div class="namecell"><span class="nm">${c.name}</span><button class="mini" onclick="editCamper(${ci})">✎</button></div></td>`;
+     const ph=c.phone||''; h+=`<td class="phc">${ph?`<a href="tel:${ph.replace(/[^0-9+]/g,'')}">${ph}</a>`:''}</td>`;
+     for(const dt of D){ const v=(c.att||{})[dt.d]||''; const sat=dt.wd==='שבת'?' sat':'';
+       let inner=''; if(v==='✓') inner='<span class="att-yes">✓</span>'; else if(v==='✗') inner='<span class="att-no">✗</span>'; else if(v) inner='<span class="att-note">'+v+'</span>';
+       h+=`<td class="${sat}"><div class="cell" onclick="pickAtt(${ci},'${dt.d}')">${inner}</div></td>`; }
+     h+='</tr>';
+   });
+ }
+ h+='</tbody></table></div>';
+ h+='<div class="legend"><span><span class="att-yes">✓</span> נוכח</span><span><span class="att-no">✗</span> לא נוכח</span><span><span class="att-note">טקסט</span> הערה</span></div>';
+ return h;
+}
+function pickAtt(ci,d){
+ let b='<div class="pickrow"><button class="pk yes" onclick="setAtt('+ci+",'"+d+"','✓')\">✓ נוכח</button><button class=\"pk no\" onclick=\"setAtt("+ci+",'"+d+"','✗')\">✗ לא נוכח</button></div>";
+ const cur=(STATE.campers[ci].att||{})[d]||''; const noteVal=(cur==='✓'||cur==='✗')?'':cur;
+ b+='<label>הערה (למשל "מגיע ב-20")<input id="nt" value="'+noteVal.replace(/"/g,'&quot;')+'" placeholder="טקסט חופשי"></label>';
+ const f='<button class="msave" onclick="setAttNote('+ci+",'"+d+"')\">שמור הערה</button><button class=\"mcancel\" onclick=\"closeM()\">ביטול</button><button class=\"mdel\" onclick=\"setAtt("+ci+",'"+d+"','')\">נקה</button>";
+ modal(STATE.campers[ci].name+' · '+d, b, f);
+}
+function setAtt(ci,d,v){ STATE.campers[ci].att=STATE.campers[ci].att||{}; if(v) STATE.campers[ci].att[d]=v; else delete STATE.campers[ci].att[d]; closeM(); save(); }
+function setAttNote(ci,d){ const v=document.getElementById('nt').value.trim(); setAtt(ci,d,v); }
+
+function addCamper(){ editCamperForm(-1); }
+function editCamper(ci){ editCamperForm(ci); }
+function editCamperForm(ci){
+ const isNew=ci<0, c=isNew?{name:'',area:areasOf()[0]||'כללי'}:STATE.campers[ci];
+ const areas=Array.from(new Set(areasOf().concat(['מטבח','ימאות'])));
+ let b='<label>שם החניך<input id="cn" value="'+(c.name||'').replace(/"/g,'&quot;')+'"></label>';
+ b+='<label>תחום<input id="ca" list="arl" value="'+(c.area||'').replace(/"/g,'&quot;')+'"><datalist id="arl">'+areas.map(a=>`<option value="${a}">`).join('')+'</datalist></label>';
+ b+='<label>טלפון<input id="cp" value="'+(c.phone||'').replace(/"/g,'&quot;')+'" placeholder=""></label>';
+ let f='<button class="msave" onclick="saveCamper('+ci+')">שמירה</button><button class="mcancel" onclick="closeM()">ביטול</button>';
+ if(!isNew) f+='<button class="mdel" onclick="delCamper('+ci+')">🗑 מחק חניך</button>';
+ modal(isNew?'הוספת חניך':'עריכת חניך', b, f);
+}
+function saveCamper(ci){ const name=document.getElementById('cn').value.trim(), area=document.getElementById('ca').value.trim()||'כללי', phone=(document.getElementById('cp')?document.getElementById('cp').value.trim():''); if(!name){ closeM(); return; }
+ if(ci<0) STATE.campers.push({name,area,phone,att:{}}); else { STATE.campers[ci].name=name; STATE.campers[ci].area=area; STATE.campers[ci].phone=phone; } closeM(); save(); }
+function delCamper(ci){ if(confirm('למחוק את החניך?')){ STATE.campers.splice(ci,1); closeM(); save(); } }
+
+function importRoster(){
+ let b='<div class="hint" style="margin-bottom:8px;line-height:1.6">הדביקו רשימה. שם תחום בשורה נפרדת (למשל <b>מטבח</b>) ותחתיו שמות החניכים — שם בכל שורה. אפשר גם <b>שם, תחום</b> בכל שורה.</div>';
+ b+='<label>רשימת חניכים<textarea id="rst" placeholder="מטבח&#10;אדווה שדה&#10;כפיר סבח&#10;&#10;ימאות&#10;אולי חדד"></textarea></label>';
+ b+='<div class="warn" style="margin:6px 0 0">שים לב: ייבוא <b>מחליף</b> את כל רשימת החניכים הקיימת (הנוכחות שכבר סומנה תתאפס לחניכים החדשים).</div>';
+ const f='<button class="msave" onclick="doImport()">החלף רשימה</button><button class="mcancel" onclick="closeM()">ביטול</button>';
+ modal('ייבוא רשימת חניכים', b, f);
+}
+function doImport(){
+ const txt=document.getElementById('rst').value; const lines=txt.split(/\r?\n/).map(s=>s.trim());
+ const KNOWN=['מטבח','ימאות','חדר אוכל','ניקיון','חווה','אחזקה','כללי'];
+ let area='כללי', out=[];
+ for(let ln of lines){ if(!ln) continue;
+   if(ln.includes(',')){ const p=ln.split(','); out.push({name:p[0].trim(),area:(p[1]||area).trim()||area,att:{}}); continue; }
+   const a=ln.replace(/:$/,'').trim();
+   if(KNOWN.includes(a) || (a.length<=10 && /^[א-ת"׳' ]+$/.test(a) && (out.length===0||true) && false)){ area=a; continue; }
+   if(KNOWN.includes(a)){ area=a; continue; }
+   out.push({name:ln,area,att:{}});
+ }
+ // second pass: treat standalone known-area lines as headers (handled above); if a line equals an area keyword set it
+ if(out.length){ STATE.campers=out; closeM(); save(); }
+ else { alert('לא זוהו שמות. ודא שם בכל שורה.'); }
+}
+
+// ---------- shell ----------
+function esc(s){return (''+s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function renderLines(txt, ordered){ if(!txt||!txt.trim()) return '<div class="empty">אין תוכן עדיין — לחצו "ערוך" כדי להוסיף.</div>'; let out=''; let any=false; txt.split(/\r?\n/).forEach(ln=>{ ln=ln.trim(); if(!ln) return; any=true; ln=ln.replace(/^\d+[.)]\s*/,'').replace(/^[-•*]\s*/,''); out+='<li>'+esc(ln)+'</li>'; }); const tag=ordered?'ol':'ul'; return any?'<'+tag+' class="rules">'+out+'</'+tag+'>':'<div class="empty">אין תוכן עדיין.</div>'; }
+function viewTasks(){
+ let h='<div class="sect-t">דגשים ליום עבודה — מדריך תורן</div>';
+ h+='<div class="tscroll2"><table class="taskt"><thead><tr><th class="mrole">מדריך</th><th>דגשים</th></tr></thead><tbody>';
+ [['morning','בוקר'],['noon','צהריים'],['evening','ערב']].forEach(p=>{ const k=p[0],label=p[1];
+   h+=`<tr><td class="mrole">${label}<button class="mini2" onclick="editTasks('${k}')">✎ ערוך</button></td><td class="tdgs">${renderLines((STATE.tasks||{})[k]||'')}</td></tr>`; });
+ h+='</tbody></table></div>';
+ h+=`<div class="doc" style="margin-top:14px"><div class="doc-h">דגשים כלליים<button class="btn" onclick="editTasks('general')">ערוך</button></div><div class="doc-b">${renderLines((STATE.tasks||{}).general||'')}</div></div>`;
+ return h;
+}
+const TASKLBL={morning:'בוקר',noon:'צהריים',evening:'ערב',general:'דגשים כלליים'};
+function editTasks(k){ const cur=(STATE.tasks||{})[k]||''; modal('עריכת '+(TASKLBL[k]||k), '<label>שורה לכל משימה<textarea id="tx">'+esc(cur)+'</textarea></label>', '<button class="msave" onclick="saveTasks(\''+k+'\')">שמירה</button><button class="mcancel" onclick="closeM()">ביטול</button>'); }
+function saveTasks(k){ STATE.tasks=STATE.tasks||{}; STATE.tasks[k]=document.getElementById('tx').value; closeM(); save(); }
+function viewRules(){
+ let h='<div class="sect-t">נהלים לחניכים</div>';
+ h+='<div class="hint" style="margin-bottom:10px">נהלים והנחיות לחניכים. לחצו "ערוך" (שורה לכל נוהל).</div>';
+ h+='<div class="doc"><div class="doc-h">כללי ברזל לחניכים עובדים<button class="btn" onclick="editRules()">ערוך</button></div><div class="doc-b">'+renderLines(STATE.rules||'', true)+'</div></div>';
+ return h;
+}
+function editRules(){ modal('עריכת נהלים לחניכים', '<label>שורה לכל נוהל<textarea id="rx">'+esc(STATE.rules||'')+'</textarea></label>', '<button class="msave" onclick="saveRules()">שמירה</button><button class="mcancel" onclick="closeM()">ביטול</button>'); }
+function saveRules(){ STATE.rules=document.getElementById('rx').value; closeM(); save(); }
+const VIEWS=[['סידור עבודה',viewSchedule],['נוכחות חניכים',viewAttend],['דגשים ליום עבודה',viewTasks],['נהלים לחניכים',viewRules]];
+const tabsEl=document.getElementById('tabs'), content=document.getElementById('content');
+function render(){ content.innerHTML=VIEWS[CUR][1]()+'<div class="foot">קימאמה · מחזור שלישי · הנתונים משותפים ומתעדכנים לכל הצוות בזמן אמת</div>'; }
+function show(i){ CUR=i; [...tabsEl.children].forEach((t,j)=>t.classList.toggle('active',j===i)); render(); }
+VIEWS.forEach((v,i)=>{ const d=document.createElement('div'); d.className='tab'; d.textContent=v[0]; d.onclick=()=>show(i); tabsEl.appendChild(d); });
+tabsEl.children[0].classList.add('active');
+render();
+connect();
+</script>
+</body>
+</html>
