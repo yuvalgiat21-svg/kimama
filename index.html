@@ -103,6 +103,9 @@ td.mrole{width:120px;text-align:center;font-weight:800;color:#0B2E4F;background:
 .taskt .rules li{margin:6px 0}
 .mini2{display:block;margin:9px auto 0;border:1px solid #CBD8E2;background:#fff;color:#12588F;font-family:inherit;font-weight:700;font-size:12px;padding:4px 11px;border-radius:14px;cursor:pointer}
 .tscroll2{overflow-x:auto}
+.slotrow{display:flex;gap:8px;margin-bottom:4px}
+.slotbtn{flex:1;border:1px solid #CBD8E2;background:#fff;color:#33505F;font-family:inherit;font-weight:800;font-size:14.5px;padding:10px;border-radius:20px;cursor:pointer}
+.slotbtn.on{background:#12588F;border-color:#12588F;color:#fff}
 </style>
 </head>
 <body>
@@ -169,7 +172,9 @@ function scolor(n){return SCOLOR[n]||'#33607A';}
 const MORNING_ONLY=['אילנה','ולנטינה'];
 function clone(o){return JSON.parse(JSON.stringify(o));}
 
-let STATE=clone(DEFAULTS), CUR=0, ONLINE=false, ref=null;
+let STATE=clone(DEFAULTS), CUR=0, ONLINE=false, ref=null, ATT_SLOT='m';
+function setSlot(s){ ATT_SLOT=s; render(); }
+function getAtt(c,date,slot){ const v=(c.att||{})[date]; if(v&&typeof v==='object') return v[slot]||''; if(typeof v==='string') return slot==='m'?v:''; return ''; }
 
 // ---------- firebase ----------
 try{ firebase.initializeApp(firebaseConfig); ref=firebase.firestore().collection('kimama_m3').doc('main'); }catch(e){ ref=null; }
@@ -240,7 +245,9 @@ function areasOf(){ const a=[]; STATE.campers.forEach(c=>{ if(!a.includes(c.area
 function viewAttend(){
  const D=STATE.dates||[];
  let h='<div class="sect-t">נוכחות חניכים</div>';
- h+='<div class="bar"><button class="btn solid" onclick="addCamper()">+ הוסף חניך</button><button class="btn" onclick="importRoster()">ייבוא רשימת חניכים</button><span class="hint">לחצו על תא לסימון נוכחות. אפשר לגלול הצדה.</span></div>';
+ h+='<div class="bar"><button class="btn solid" onclick="addCamper()">+ הוסף חניך</button><button class="btn" onclick="importRoster()">ייבוא רשימת חניכים</button></div>';
+ h+='<div class="slotrow"><button class="slotbtn'+(ATT_SLOT==="m"?" on":"")+'" onclick="setSlot(\'m\')">נוכחות בוקר</button><button class="slotbtn'+(ATT_SLOT==="e"?" on":"")+'" onclick="setSlot(\'e\')">נוכחות ערב</button></div>';
+ h+='<div class="hint" style="margin:2px 0 10px">מציג נוכחות '+(ATT_SLOT==="m"?"בוקר":"ערב")+'. לחצו על תא לסימון (✓ / ✗ / הערה).</div>';
  h+='<div class="ascroll"><table class="grid att"><thead><tr><th class="corner rowhead">חניך</th><th class="phch">טלפון</th>';
  for(const dt of D){ const sat=dt.wd==='שבת'?' sat':''; h+=`<th class="${sat}">${dt.d}<span class="wd">${dt.wd}</span></th>`; }
  h+='</tr></thead><tbody>';
@@ -249,7 +256,7 @@ function viewAttend(){
    STATE.campers.forEach((c,ci)=>{ if((c.area||'כללי')!==ar) return;
      h+=`<tr><td class="rowhead"><div class="namecell"><span class="nm">${c.name}</span><button class="mini" onclick="editCamper(${ci})">✎</button></div></td>`;
      const ph=c.phone||''; h+=`<td class="phc">${ph?`<a href="tel:${ph.replace(/[^0-9+]/g,'')}">${ph}</a>`:''}</td>`;
-     for(const dt of D){ const v=(c.att||{})[dt.d]||''; const sat=dt.wd==='שבת'?' sat':'';
+     for(const dt of D){ const v=getAtt(c,dt.d,ATT_SLOT); const sat=dt.wd==='שבת'?' sat':'';
        let inner=''; if(v==='✓') inner='<span class="att-yes">✓</span>'; else if(v==='✗') inner='<span class="att-no">✗</span>'; else if(v) inner='<span class="att-note">'+v+'</span>';
        h+=`<td class="${sat}"><div class="cell" onclick="pickAtt(${ci},'${dt.d}')">${inner}</div></td>`; }
      h+='</tr>';
@@ -261,12 +268,12 @@ function viewAttend(){
 }
 function pickAtt(ci,d){
  let b='<div class="pickrow"><button class="pk yes" onclick="setAtt('+ci+",'"+d+"','✓')\">✓ נוכח</button><button class=\"pk no\" onclick=\"setAtt("+ci+",'"+d+"','✗')\">✗ לא נוכח</button></div>";
- const cur=(STATE.campers[ci].att||{})[d]||''; const noteVal=(cur==='✓'||cur==='✗')?'':cur;
+ const cur=getAtt(STATE.campers[ci],d,ATT_SLOT); const noteVal=(cur==='✓'||cur==='✗')?'':cur;
  b+='<label>הערה (למשל "מגיע ב-20")<input id="nt" value="'+noteVal.replace(/"/g,'&quot;')+'" placeholder="טקסט חופשי"></label>';
  const f='<button class="msave" onclick="setAttNote('+ci+",'"+d+"')\">שמור הערה</button><button class=\"mcancel\" onclick=\"closeM()\">ביטול</button><button class=\"mdel\" onclick=\"setAtt("+ci+",'"+d+"','')\">נקה</button>";
- modal(STATE.campers[ci].name+' · '+d, b, f);
+ modal(STATE.campers[ci].name+' · '+d+' · '+(ATT_SLOT==='m'?'בוקר':'ערב'), b, f);
 }
-function setAtt(ci,d,v){ STATE.campers[ci].att=STATE.campers[ci].att||{}; if(v) STATE.campers[ci].att[d]=v; else delete STATE.campers[ci].att[d]; closeM(); save(); }
+function setAtt(ci,d,v){ const c=STATE.campers[ci]; c.att=c.att||{}; let cell=c.att[d]; if(typeof cell!=='object'||cell===null){ cell={m:(typeof cell==='string'?cell:''),e:''}; } cell[ATT_SLOT]=v||''; if(!cell.m && !cell.e) delete c.att[d]; else c.att[d]=cell; closeM(); save(); }
 function setAttNote(ci,d){ const v=document.getElementById('nt').value.trim(); setAtt(ci,d,v); }
 
 function addCamper(){ editCamperForm(-1); }
