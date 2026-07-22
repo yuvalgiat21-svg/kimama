@@ -106,6 +106,9 @@ td.mrole{width:120px;text-align:center;font-weight:800;color:#0B2E4F;background:
 .slotrow{display:flex;gap:8px;margin-bottom:4px}
 .slotbtn{flex:1;border:1px solid #CBD8E2;background:#fff;color:#33505F;font-family:inherit;font-weight:800;font-size:14.5px;padding:10px;border-radius:20px;cursor:pointer}
 .slotbtn.on{background:#12588F;border-color:#12588F;color:#fff}
+.arehead td{border-color:rgba(255,255,255,.25)}
+.arename{position:sticky;right:0;z-index:6;min-width:150px;max-width:172px;width:160px;color:#fff;font-weight:900;font-size:16px;letter-spacing:.3px;padding:10px 14px;text-align:right}
+.arehead .phc{position:sticky;right:160px;z-index:6}
 </style>
 </head>
 <body>
@@ -241,6 +244,8 @@ function saveStaff(){ const list=document.getElementById('stf').value.split(/\r?
 
 // ---------- attendance view ----------
 function areasOf(){ const a=[]; STATE.campers.forEach(c=>{ if(!a.includes(c.area||'כללי')) a.push(c.area||'כללי'); }); return a; }
+const ACOLOR={'מטבח':'#E08A3C','ימאות':'#1668A6'};
+function areaColor(a){ return ACOLOR[a]||'#0B2E4F'; }
 
 function viewAttend(){
  const D=STATE.dates||[];
@@ -252,7 +257,8 @@ function viewAttend(){
  for(const dt of D){ const sat=dt.wd==='שבת'?' sat':''; h+=`<th class="${sat}">${dt.d}<span class="wd">${dt.wd}</span></th>`; }
  h+='</tr></thead><tbody>';
  for(const ar of areasOf()){
-   h+=`<tr class="arehead"><td class="rowhead">${ar}</td><td class="phc"></td><td colspan="${D.length}" style="background:#EAF1F6"></td></tr>`;
+   const acol=areaColor(ar);
+   h+=`<tr class="arehead"><td class="arename" style="background:${acol}">${ar}</td><td class="phc arefill" style="background:${acol}"></td><td colspan="${D.length}" style="background:${acol}"></td></tr>`;
    STATE.campers.forEach((c,ci)=>{ if((c.area||'כללי')!==ar) return;
      h+=`<tr><td class="rowhead"><div class="namecell"><span class="nm">${c.name}</span><button class="mini" onclick="editCamper(${ci})">✎</button></div></td>`;
      const ph=c.phone||''; h+=`<td class="phc">${ph?`<a href="tel:${ph.replace(/[^0-9+]/g,'')}">${ph}</a>`:''}</td>`;
