@@ -189,7 +189,7 @@ let STATE=clone(DEFAULTS), CUR=0, ONLINE=false, ref=null;
 function getAtt(c,date,slot){ const v=(c.att||{})[date]; if(v&&typeof v==='object') return v[slot]||''; if(typeof v==='string') return slot==='m'?v:''; return ''; }
 
 // ---------- firebase ----------
-try{ firebase.initializeApp(firebaseConfig); ref=firebase.firestore().collection('kimama_m3').doc('main'); }catch(e){ ref=null; }
+try{ firebase.initializeApp(firebaseConfig); ref=firebase.firestore().collection('kimama_m3').doc('live'); }catch(e){ ref=null; }
 function setStatus(ok,msg){ const d=document.getElementById('sdot'),t=document.getElementById('stext');
  if(ok){ d.className='dot on'; t.textContent='מחובר · מסתנכרן בזמן אמת'; }
  else { d.className='dot off'; t.textContent=msg||'לא מחובר — שינויים לא נשמרים'; } }
@@ -197,8 +197,8 @@ function normalize(){ ['dates','staffList','shifts','campers','tasks','rules'].f
 function connect(){
  if(!ref){ setStatus(false,'מצב מקומי (ללא סנכרון)'); return; }
  ref.onSnapshot(snap=>{ ONLINE=true; setStatus(true);
-    const data=snap.exists?snap.data():null;
-    if(data && data.ver===DEFAULTS.ver){ STATE=data; normalize(); } else { STATE=clone(DEFAULTS); ref.set(STATE).catch(()=>{}); }
+    if(snap.exists){ STATE=snap.data(); normalize(); }
+    else { STATE=clone(DEFAULTS); ref.set(STATE).catch(()=>{}); }
     render();
  }, err=>{ ONLINE=false; setStatus(false,'לא מחובר ('+(err&&err.code||'')+')'); render(); });
 }
