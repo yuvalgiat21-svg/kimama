@@ -182,11 +182,18 @@ const DEFAULTS={
 
 const SCOLOR={'ענבר':'#1668A6','נוה':'#D81B60','שיה':'#00ACC1','לירן':'#43A047','ספיר':'#8E24AA','עמי':'#E08A3C','אילנה':'#E24C3B','ולנטינה':'#6D4C41'};
 function scolor(n){return SCOLOR[n]||'#33607A';}
+function cellColor(v){return scolor((''+v).split('+')[0].trim());}
 const MORNING_ONLY=['אילנה','ולנטינה'];
 function clone(o){return JSON.parse(JSON.stringify(o));}
 
+DEFAULTS.shifts[0].cells['7/8']='ולנטינה + נוה';
+DEFAULTS.shifts[0].cells['9/8']='ולנטינה + ענבר';
+DEFAULTS.shifts[0].cells['10/8']='ולנטינה + עמי';
+DEFAULTS.shifts[0].cells['11/8']='ולנטינה + לירן';
+DEFAULTS.migrations={valentina1:true};
 let STATE=clone(DEFAULTS), CUR=0, ONLINE=false, ref=null;
 function getAtt(c,date,slot){ const v=(c.att||{})[date]; if(v&&typeof v==='object') return v[slot]||''; if(typeof v==='string') return slot==='m'?v:''; return ''; }
+function migrate(){ STATE.migrations=STATE.migrations||{}; if(STATE.migrations.valentina1) return false; if(STATE.shifts&&STATE.shifts[0]){ const m=STATE.shifts[0].cells=STATE.shifts[0].cells||{}; m['7/8']='ולנטינה + נוה'; m['9/8']='ולנטינה + ענבר'; m['10/8']='ולנטינה + עמי'; m['11/8']='ולנטינה + לירן'; } STATE.migrations.valentina1=true; return true; }
 
 // ---------- firebase ----------
 try{ firebase.initializeApp(firebaseConfig); ref=firebase.firestore().collection('kimama_m3').doc('live'); }catch(e){ ref=null; }
@@ -197,7 +204,7 @@ function normalize(){ ['dates','staffList','shifts','campers','tasks','rules'].f
 function connect(){
  if(!ref){ setStatus(false,'מצב מקומי (ללא סנכרון)'); return; }
  ref.onSnapshot(snap=>{ ONLINE=true; setStatus(true);
-    if(snap.exists){ STATE=snap.data(); normalize(); }
+    if(snap.exists){ STATE=snap.data(); normalize(); if(migrate() && ref){ ref.set(STATE).catch(()=>{}); } }
     else { STATE=clone(DEFAULTS); ref.set(STATE).catch(()=>{}); }
     render();
  }, err=>{ ONLINE=false; setStatus(false,'לא מחובר ('+(err&&err.code||'')+')'); render(); });
@@ -216,7 +223,7 @@ function dhead(dsub,label){ let h='<thead><tr><th class="corner rowhead">'+label
 function schedBlock(dsub){
  let h='<div class="blk"><table class="grid">'+dhead(dsub,'משמרת')+'<tbody>';
  STATE.shifts.forEach((sh,si)=>{ h+=`<tr><td class="rowhead">${sh.label}</td>`;
-   for(const dt of dsub){ const v=(sh.cells||{})[dt.d]||''; const sat=dt.wd==='שבת'?' sat':''; const inner=v?`<span class="chip" style="background:${scolor(v)}">${v}</span>`:'';
+   for(const dt of dsub){ const v=(sh.cells||{})[dt.d]||''; const sat=dt.wd==='שבת'?' sat':''; const inner=v?`<span class="chip" style="background:${cellColor(v)}">${v}</span>`:'';
      h+=`<td class="${sat}"><div class="cell" onclick="pickStaff(${si},'${dt.d}')">${inner}</div></td>`; }
    h+='</tr>'; });
  return h+'</tbody></table></div>';
@@ -229,7 +236,7 @@ function viewSchedule(){
  h+=summaryHTML();
  return h;
 }
-function shiftCounts(){ const c={}; (STATE.staffList||[]).forEach(n=>c[n]=0); STATE.shifts.forEach(sh=>Object.values(sh.cells||{}).forEach(n=>{ if(n) c[n]=(c[n]||0)+1; })); return c; }
+function shiftCounts(){ const c={}; (STATE.staffList||[]).forEach(n=>c[n]=0); STATE.shifts.forEach(sh=>Object.values(sh.cells||{}).forEach(v=>{ if(!v) return; const parts=(''+v).split('+').map(s=>s.trim()).filter(Boolean); parts.forEach((n,i)=>{ c[n]=(c[n]||0)+(i===0?1:0.5); }); })); return c; }
 function summaryHTML(){ const c=shiftCounts(); const names=Object.keys(c).sort((a,b)=>c[b]-c[a]);
  return '<div class="summary"><div class="sum-t">סיכום משמרות לכל איש צוות</div><div class="sumrow">'+names.map(n=>`<div class="sumchip"><span class="dotc" style="background:${scolor(n)}"></span><b>${n}</b><span class="cnt">${c[n]}</span></div>`).join('')+'</div></div>'; }
 function pickStaff(si,d){
